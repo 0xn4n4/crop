@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>截图去黑边</title>
+<meta name="claude:search" content="批量裁剪手机截图的小工具：从相册多选图片，自动去掉上下黑边和黑底上的界面文字，只留中间主体。可以拖动上下边线微调，逐张保存或打包 ZIP。粉色底、黑色手机截图示意图的手机网页，也可叫 screenshot cropper、black bar remover、批量裁图。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbdfea,#25121b);--card:light-dark(#fff7fa,#371c29);--ink:light-dark(#2b0f1c,#fde8f0);--dim:light-dark(#74485b,#d3a5b8);--hot:light-dark(#b3125a,#ff86b5);--on:light-dark(#fff,#2b0f1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PingFang SC","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:24px 16px 150px}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px}p{margin:0}
+button,.pick{font:600 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:0;border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.hot{background:var(--hot);color:var(--on)}button:disabled{opacity:.5}
+:focus-visible,input:focus-visible+.pick{outline:3px solid var(--ink);outline-offset:2px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}header p{color:var(--dim);max-width:34em}
+.pick.big{min-height:54px;font-size:18px;padding:14px 26px}
+#empty{display:flex;justify-content:center;align-items:center;gap:22px;padding:40px 0}
+.ph{width:132px;height:286px;border-radius:20px;background:#000;position:relative;overflow:hidden}
+.ph i{position:absolute;background:#555;border-radius:4px}.pic{background:linear-gradient(#ffc3d9,#ff9cc0);display:block;height:108px;width:132px;position:relative;overflow:hidden}
+.pic::before{content:"";position:absolute;width:44px;height:44px;border-radius:50%;background:#fff4c9;left:20px;top:18px}.pic::after{content:"";position:absolute;width:150px;height:90px;border-radius:50%;background:#b3125a;left:32px;top:68px}
+.ph .pic{position:absolute;top:78px;outline:2px dashed #fff;outline-offset:-1px}
+</style>
+<header><div><h1>截图去黑边</h1><p>选好截图后自动裁掉上下黑边。图片只在你的手机上处理，不会上传。</p></div>
+<div><input id="file" type="file" accept="image/*" multiple><label class="pick hot big" for="file" id="pick">从相册选图</label></div></header>
+<div id="empty" role="img" aria-label="左边是带黑边的截图，右边是裁剪后的图片"><div class="ph"><i style="left:14px;top:14px;width:26px;height:6px"></i><i style="right:14px;top:14px;width:32px;height:6px"></i><i style="left:14px;top:236px;width:50px;height:6px"></i><i style="left:12px;top:254px;width:82px;height:16px;border-radius:8px"></i><i style="right:14px;top:256px;width:12px;height:12px"></i><span class="pic"></span></div>
+<svg width="32" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h27M20 3l9 9-9 9"/></svg><span class="pic"></span></div>
+<style>
+#sum{margin:22px 0 12px;color:var(--dim)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:14px;align-items:start}
+article{background:var(--card);border-radius:14px;overflow:hidden}article img{display:block;width:100%;max-height:320px;object-fit:contain;background:#000}
+article p{font-size:14px;padding:8px 12px 0;color:var(--dim)}article p.warn{color:var(--hot);font-weight:600}
+article div{display:flex;padding:4px}article button{flex:1;padding:8px 2px;font-size:15px;background:none}
+#bar{position:fixed;inset:auto 0 0;background:var(--card);padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 color-mix(in srgb,var(--ink) 15%,transparent)}
+#bar div{max-width:560px;margin:auto;display:flex;gap:10px}#save{flex:1}#zip{background:var(--bg)}#msg{max-width:560px;margin:0 auto 8px;font-size:14px;color:var(--dim)}
+</style>
+<p id="sum" role="status" hidden></p><section id="list"></section></main>
+<div id="bar" hidden><p id="msg" role="status">也可以长按上面的图片直接存储。</p><div><button class="hot" id="save">保存</button><button id="zip">打包 ZIP</button><button id="clear">清空</button></div></div>
+<style>
+dialog{border:0;padding:14px 16px;margin:auto;width:min(480px,100vw);max-width:none;max-height:100dvh;border-radius:16px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000b}
+#stage{position:relative;width:max-content;max-width:100%;margin:0 auto 12px;touch-action:none;user-select:none;-webkit-user-select:none}
+#src{display:block;max-width:100%;max-height:52dvh;pointer-events:none;-webkit-touch-callout:none}
+.shade{position:absolute;inset-inline:0;background:#b3125aa0;pointer-events:none}#s0{top:0}#s1{bottom:0}
+.h{position:absolute;left:0;right:0;height:44px;margin-top:-22px;padding:0;min-height:0;background:none;cursor:ns-resize;touch-action:none}
+.h::before{content:"";position:absolute;inset:21px 0;background:#ff4f95}.h::after{content:"";position:absolute;width:46px;height:18px;border-radius:9px;background:#ff4f95;border:2px solid #fff}
+.h.on::after{background:#b3125a}
+#zoom{display:block;width:100%;height:84px;background:#000;border-radius:10px;image-rendering:pixelated}
+.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1;padding:10px 4px}#edge{font-size:14px;color:var(--dim);margin-bottom:6px}
+</style>
+<dialog id="dlg" aria-label="调整裁剪范围"><div id="stage"><img id="src" alt="原图"><div class="shade" id="s0"></div><div class="shade" id="s1"></div><button class="h" id="h0" aria-label="上边线"></button><button class="h" id="h1" aria-label="下边线"></button></div>
+<p id="edge"></p><canvas id="zoom"></canvas>
+<div class="row"><button id="up">上移 1 像素</button><button id="down">下移 1 像素</button></div>
+<div class="row"><button id="auto">恢复自动</button><button id="cancel">取消</button><button class="hot" id="ok">完成</button></div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i), inClaude=!!window.claude?.use;
+let items=[],uid=0,dl=null,cur=null,edge=0,chain=Promise.resolve(),pending=0;
+if(inClaude)claude.use('downloads').then(d=>{dl=d;draw()});
+
+// 找主体：逐行算非黑像素占比，取最长的高占比区段
+const BLACK=28, FULL=.6;
+function detect(px,w,h){
+  const f=new Float32Array(h),m=new Float32Array(h);
+  for(let y=0;y<h;y++){let n=0,c=0,s=0;for(let x=1;x<w;x+=3){const i=(y*w+x)*4,v=Math.max(px[i],px[i+1],px[i+2]);n++;s+=v;if(v>BLACK)c++}f[y]=c/n;m[y]=s/n}
+  const b=[];let a=-1;
+  for(let y=0;y<=h;y++){const on=y<h&&f[y]>FULL;if(on&&a<0)a=y;if(!on&&a>=0){const l=b[b.length-1];if(l&&a-l[1]<=h*.01)l[1]=y;else b.push([a,y]);a=-1}}
+  b.sort((p,q)=>q[1]-q[0]-(p[1]-p[0]));
+  if(!b.length||b[0][1]-b[0][0]<h*.05)return{top:0,bot:h,note:'没识别出主体，请手动调整'};
+  let[t,e]=b[0];
+  for(let k=0;k<2&&t>0&&m[t]<m[t+3]*.7;k++)t++;
+  for(let k=0;k<2&&e<h&&m[e-1]<m[e-4]*.7;k++)e--;
+  const second=b[1]?b[1][1]-b[1][0]:0;
+  return{top:t,bot:e,note:second>(e-t)*.3?'有多块内容，建议检查':t===0&&e===h?'没有发现上下黑边':''};
+}
+const load=u=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=j;i.src=u});
+async function render(it,img){
+  img??=await load(it.url);
+  const c=document.createElement('canvas');c.width=it.w;c.height=it.bot-it.top;
+  c.getContext('2d').drawImage(img,0,-it.top);
+  const png=it.file.type==='image/png';
+  const blob=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',.95));c.width=0;
+  if(!blob)throw Error('encode');
+  if(it.out)URL.revokeObjectURL(it.out);
+  it.blob=blob;it.out=URL.createObjectURL(blob);it.saved=false;
+  it.name=`裁剪_${String(it.id).padStart(2,'0')}.${png?'png':'jpg'}`;
+}
+async function add(file){
+  const it={id:++uid,file,url:URL.createObjectURL(file)};
+  try{
+    const img=await load(it.url);it.w=img.naturalWidth;it.h=img.naturalHeight;
+    const c=document.createElement('canvas');c.width=it.w;c.height=it.h;
+    const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+    Object.assign(it,detect(g.getImageData(0,0,it.w,it.h).data,it.w,it.h));c.width=0;
+    it.auto=[it.top,it.bot];await render(it,img);items.push(it);
+  }catch{URL.revokeObjectURL(it.url);$('msg').textContent='有图片打不开，已跳过。'}
+}
+$('file').onchange=e=>{
+  const fs=[...e.target.files];e.target.value='';pending+=fs.length;draw();
+  for(const f of fs)chain=chain.then(()=>add(f)).then(()=>{pending--;draw()});
+};
+const canShare=()=>!inClaude&&items.length&&navigator.canShare?.({files:[toFile(items[0])]});
+const toFile=i=>new File([i.blob],i.name,{type:i.blob.type});
+function draw(){
+  const any=items.length||pending;
+  $('empty').hidden=any;$('sum').hidden=!any;$('bar').hidden=!items.length;
+  $('pick').textContent=any?'继续添加':'从相册选图';
+  const warn=items.filter(i=>i.note).length;
+  $('sum').textContent=pending?`正在处理，还剩 ${pending} 张`:`共 ${items.length} 张${warn?`，其中 ${warn} 张建议看一下`:'，点「调整」可以微调'}`;
+  const done=items.filter(i=>i.saved).length;
+  $('save').textContent=canShare()?'全部存到相册':done===items.length?'重新保存':`保存下一张（${done}/${items.length}）`;
+  $('save').disabled=$('zip').disabled=!!pending||(inClaude&&!dl);
+  $('list').replaceChildren(...items.map(it=>{
+    const a=document.createElement('article'),im=new Image,p=document.createElement('p'),d=document.createElement('div');
+    im.src=it.out;im.alt=`第 ${it.id} 张的裁剪结果`;
+    p.textContent=it.note||`${it.w} × ${it.bot-it.top}${it.saved?'，已保存':''}`;if(it.note)p.className='warn';
+    for(const[t,fn]of[['调整',()=>open(it)],['保存',()=>save(it)],['移除',()=>drop(it)]]){const b=document.createElement('button');b.textContent=t;b.onclick=fn;d.append(b)}
+    a.append(im,p,d);return a}));
+}
+function free(it){URL.revokeObjectURL(it.url);URL.revokeObjectURL(it.out)}
+function drop(it){free(it);items=items.filter(i=>i!==it);draw()}
+$('clear').onclick=()=>{items.forEach(free);items=[];uid=0;draw()};
+async function put(name,blob){
+  if(dl){await dl.save({filename:name,data:blob});return}
+  if(inClaude)throw{code:'unavailable'};
+  const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);
+}
+const fail=e=>$('msg').textContent=e?.name==='AbortError'||e?.code==='declined'?'已取消保存。':e?.code==='rate_limited'?'上一个保存还没结束，稍等再点。':'这里不能直接保存，请长按图片存储。';
+async function save(it){try{await put(it.name,it.blob);it.saved=true;$('msg').textContent='已交给系统保存。';draw()}catch(e){fail(e)}}
+$('save').onclick=async()=>{
+  if(canShare()){try{await navigator.share({files:items.map(toFile)});items.forEach(i=>i.saved=true);draw()}catch(e){fail(e)}return}
+  if(items.every(i=>i.saved))items.forEach(i=>i.saved=false);
+  save(items.find(i=>!i.saved));
+};
+$('zip').onclick=async()=>{
+  if(!window.JSZip){$('msg').textContent='ZIP 组件没加载出来，请刷新或逐张保存。';return}
+  try{const z=new JSZip;items.forEach(i=>z.file(i.name,i.blob));await put('裁剪截图.zip',await z.generateAsync({type:'blob'}));$('msg').textContent='ZIP 已交给系统保存。'}catch(e){fail(e)}
+};
+
+// 手动调整
+let t=0,b=0;
+async function open(it){cur=it;t=it.top;b=it.bot;edge=0;$('src').src=it.url;$('dlg').showModal();try{await $('src').decode()}catch{}lines()}
+function lines(){
+  if(!cur)return;const h=cur.h;
+  $('s0').style.height=t/h*100+'%';$('s1').style.height=(h-b)/h*100+'%';$('h0').style.top=t/h*100+'%';$('h1').style.top=b/h*100+'%';
+  $('h0').classList.toggle('on',!edge);$('h1').classList.toggle('on',!!edge);
+  $('edge').textContent=`正在调${edge?'下':'上'}边线，下面是放大图。裁剪后 ${cur.w} × ${b-t}`;
+  const c=$('zoom'),y=edge?b:t,n=28,w=Math.round(n*c.clientWidth/84);c.width=w;c.height=n;
+  const g=c.getContext('2d');g.drawImage($('src'),(cur.w-w)/2,y-n/2,w,n,0,0,w,n);
+  g.fillStyle='#b3125a90';edge?g.fillRect(0,n/2,w,n/2):g.fillRect(0,0,w,n/2);
+}
+function set(y){y=Math.round(y);if(edge)b=Math.min(cur.h,Math.max(t+10,y));else t=Math.max(0,Math.min(b-10,y));lines()}
+let off=null;
+$('stage').onpointerdown=e=>{const r=$('stage').getBoundingClientRect(),y=(e.clientY-r.top)/r.height*cur.h;edge=Math.abs(y-b)<Math.abs(y-t)?1:0;off=(edge?b:t)-y;$('stage').setPointerCapture(e.pointerId);lines()};
+$('stage').onpointermove=e=>{if(off===null)return;const r=$('stage').getBoundingClientRect();set((e.clientY-r.top)/r.height*cur.h+off)};
+$('stage').onpointerup=$('stage').onpointercancel=()=>off=null;
+for(const k of[0,1]){$('h'+k).onfocus=()=>{edge=k;lines()};$('h'+k).onkeydown=e=>{const d={ArrowUp:-1,ArrowDown:1}[e.key];if(d){e.preventDefault();set((edge?b:t)+d)}}}
+$('up').onclick=()=>set((edge?b:t)-1);$('down').onclick=()=>set((edge?b:t)+1);
+$('auto').onclick=()=>{[t,b]=cur.auto;lines()};$('cancel').onclick=()=>$('dlg').close();
+$('ok').onclick=async()=>{const it=cur;it.top=t;it.bot=b;it.note='';$('dlg').close();try{await render(it)}catch{$('msg').textContent='这张处理失败，请重试。'}draw()};
+}</script></body></html>
